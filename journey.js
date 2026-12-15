@@ -27,7 +27,8 @@ try{terrain=landscape(canvas)}catch(error){
   canvas.hidden=true;air.hidden=true
   throw error
 }
-let idleSince=0
+let idleTime=0
+world.style.setProperty('--seam',seamX/16.72+'%')
 let distance=0,goal=0,velocity=0,stride=0,active=0,time=0,previous=0,hover=0,pointing=false,typeOpacity=1
 let request=0,clockId,closing=false,owned=false,afterClose=null
 const clamp=n=>Math.max(0,Math.min(last,n))
@@ -43,16 +44,12 @@ function size(){
   render()
 }
 function render(){
-  // The slot travels on the rail. A single coordinate drives the ray-cast
-  // seam, water glint, hover hitbox and the origin of the reading panel.
-  const x=1122+38*Math.sin(distance*2*Math.PI)
-  // Long jumps travel farther with the camera, not faster with the feet.
+  // Keep the walking cadence consistent across multi-chapter jumps.
   const step=2*(flight?.skip ? distance-flight.skip*(distance-flight.from)/(goal-flight.from) : distance)
   // Only the beam floats, at most one design pixel in either direction.
-  const lift=flight||reduced.matches ? 0 : Math.sin((time-idleSince)*2*Math.PI/7)
-  terrain(distance,time,x,hover,step,lift)
+  const lift=reduced.matches ? 0 : Math.sin(idleTime*2*Math.PI/7)
+  terrain(distance,time,seamX,hover,step,lift)
   art(ctx,distance,time,stride,typeOpacity,step,lift)
-  world.style.setProperty('--seam',x/16.72+'%')
   const next=Math.round(distance)
   if(next!==active||!document.body.dataset.ready){
     active=next
@@ -87,7 +84,6 @@ function tick(now){
     flight=null;distance=goal;velocity=stride=0;hover=target
   }else{
     if(flight){
-      idleSince=time+dt
       // All full transitions use the opening's travel curve in normalized units.
       // Partial wheel movements keep their original distance and momentum.
       const scale=flight.scale
@@ -100,6 +96,9 @@ function tick(now){
       distance=error===0||error*(goal-next)<0?goal:next
       if(flight.intro)distance=Math.min(1,distance)
       if(Math.abs(error)<.00065&&Math.abs(velocity)<.006){distance=goal;velocity=stride=0;flight=null}
+    }else if(now-wheelAt>180){
+      // Pause at the current height during input and resume without a jump.
+      idleTime+=dt
     }
     time+=dt
   }

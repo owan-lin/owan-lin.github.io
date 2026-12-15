@@ -1,3 +1,4 @@
+const seamX=1122
 const art=(()=>{
  const {min,max,cos,sin,PI}=Math
  const sat=x=>min(1,max(0,x))
@@ -15,12 +16,12 @@ const art=(()=>{
  function blend(w,colors){
    return 'rgb('+[0,1,2].map(i=>Math.round(colors.reduce((a,t,j)=>a+w[j]*parseInt(t.slice(i*2,i*2+2),16),0))).join(',')+')'
  }
- function power(d,t,w){
+ function power(t,w){
    const color=blend(w,['111319','484347','070555','140507','69fcff','a798b8'])
    const opacity=(1-.39*w[5])*(1-w[3])
    c.save()
    for(let j=48;j>=-2;j--){
-     const z=1+.48*(j-d)
+     const z=1+.48*j
      if(z<=.19)continue
      const k=1/z,x=635-399*k,y=746+17*k
      const u=635-399/(z+.48),v=746-97/(z+.48)
@@ -320,7 +321,7 @@ const art=(()=>{
    ['#ffacc0','M1482 142Q1556 86 1657 56Q1606 78 1584 112Q1547 102 1482 142Z'],
    ['#00efce','M1533 328L1557 294L1586 279L1603 283L1588 304L1556 320L1546 316Z M1183 332L1248 294L1243 303L1183 336Z M1508 645L1569 621L1567 625Z M1457 684L1495 668L1494 672Z']
  ].map(([color,d])=>[color,d.match(/[A-Z]|\d+/g).map(v=>isNaN(v)?v:Number(v))])
- function cape(t,amount,d,pose){
+ function cape(t,amount,pose){
    if(amount<.001)return
    const x=859+pose.chest,y=732+pose.rise*.8+pose.shoulder
    const gloss=(a,b,u,v,...stops)=>{
@@ -371,9 +372,8 @@ const art=(()=>{
      const x=855+rnd(i+22)*760+5*sin(t+i),y=807+42*rnd(i)
      line(x,y,x+9+104*rnd(2*i),y,i%3?'#b6f9ffb3':'#ff39b56e',.67+rnd(i+8)*2.49)
    }
-   const cut=1122+38*sin(d*2*PI)
-   line(cut,0,cut,746,'#ff0a9fbc',4.3)
-   line(cut,746,cut,941,'#a9018ccc',3.7)
+   line(seamX,0,seamX,746,'#ff0a9fbc',4.3)
+   line(seamX,746,seamX,941,'#a9018ccc',3.7)
    c.restore()
  }
  // Cache small pieces of pencil work at 3x resolution. Grain stays attached
@@ -684,7 +684,7 @@ const art=(()=>{
    c=ctx;c.clearRect(0,0,1672,941)
    const w=[0,1,2,3,4,5].map(i=>smooth((d-i+.93)/.85)-smooth((d-i-.08)/.85))
    horizon(w,t)
-   power(d,t,w)
+   power(t,w)
    title(d,typeOpacity,lift)
    const pose=gait(step,t,v)
    // Breathing and breeze continue between steps, without advancing distance.
@@ -705,7 +705,7 @@ const art=(()=>{
      }
      c.restore()
    }
-   cape(t,smooth((d-1.09)/.91)*smooth((2.9-d)/.83),d,pose)
+   cape(t,smooth((d-1.09)/.91)*smooth((2.9-d)/.83),pose)
    foliage(t,w[5],lift)
    if(d<1){w[1]=smooth((d-.21)/.2);w[0]=1-w[1]}
    walk(c,step,t,v,w,pose)

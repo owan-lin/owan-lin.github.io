@@ -85,7 +85,7 @@ function landscape(canvas){
  }
  vec3 sky(vec2 p){
    float h=sat(p.y/754.);
-   float v=fb(vec2(p.x*.0033+clock*.044,p.y*.0044+path*.07));
+   float v=fb(vec2(p.x*.0033+clock*.044,p.y*.0044));
    float clouds=(v-.5)*.39+(fb(p*.014)-.5)*.073;
    vec3 overcast=mix(vec3(.76,.775,.79),vec3(.57,.595,.612),h)+clouds;
    overcast+=.135*exp(-abs(p.y-710.)*.013);
@@ -177,7 +177,8 @@ function landscape(canvas){
    // The underside and front share the same depth at their common edge.
    float inv=side?x:y/edge;
    float z=10240./max(inv,1.);
-   vec2 uv=vec2(z+path*5.6,side?16.*(y/inv-edge):16.*(x/inv-1.));
+   // Anchor each material to the beam throughout its color transition.
+   vec2 uv=vec2(z,side?16.*(y/inv-edge):16.*(x/inv-1.));
    float dx=clamp(z/640.,.012,.11);
    float dist=abs(p.x-cut), corner=abs(y-edge*x);
    float light=exp(-dist*.022);
@@ -197,7 +198,7 @@ function landscape(canvas){
    vec3 rust=side?vec3(.084,.033,.031):vec3(.119,.003,.014);
    rust+=vec3(.22,.008,.008)*exp(-abs(y-bottom*x)*.012);
    rust+=vec3(.065,.0,.0)*exp(-dist*.008);
-   float gridX=cells(uv.x,2.4,dx*1.08);
+   float gridX=cells(uv.x+4.*5.6,2.4,dx*1.08);
    float gridY=cells(uv.y,side?5.2:3.3,dx*1.05);
    float gridFade=smoothstep(64.,210.,inv);
    float lines=max(max(gridX,gridY)*.73*gridFade,stroke(min(corner,outer),1.25));
@@ -209,9 +210,10 @@ function landscape(canvas){
      float pulse=exp(-min(scan,1.-scan)*31.);
      wire+=vec3(.26,.63,.74)*pulse*(lines+.16*exp(-corner*.038));
    }
-   rust+=vec3(.047,.017,.011)*(fb(uv*2.)-.38);
-   rust-=vec3(.019)*cells(uv.x,2.7,dx);
-   vec3 leaf=vec3(1.,.999,1.)-.004*fb(uv*.9);
+   vec2 rustUV=uv+vec2(3.*5.6,0.);
+   rust+=vec3(.047,.017,.011)*(fb(rustUV*2.)-.38);
+   rust-=vec3(.019)*cells(rustUV.x,2.7,dx);
+   vec3 leaf=vec3(1.,.999,1.)-.004*fb((uv+vec2(5.*5.6,0.))*.9);
    float e=min(abs(outer),corner);
    leaf-=vec3(.006,.009,.0)*exp(-corner*.065);
    leaf-=vec3(.006,.004,.0)*exp(-e*.025);
@@ -223,7 +225,7 @@ function landscape(canvas){
  vec3 water(vec2 p){
    float d=p.y-746., h=max(1.,d);
    float z=1110./(h+2.);
-   vec2 pos=vec2((p.x-840.)*z/1090.,z+path*3.12);
+   vec2 pos=vec2((p.x-840.)*z/1090.,z);
    float scale=smoothstep(.0,100.,d);
    float wave=N(pos*vec2(2.5,12.)+vec2(clock*.16,clock*.3));
    float q=N(vec2(p.x*.037,p.y*.62)+clock*.13);
