@@ -3,24 +3,24 @@
 function gait(d,time,speed){
  const {sin,cos,PI}=Math
  const phase=2*PI*d, step=d, a=speed
- const load=sin(phase-.19)*a
+ const load=sin(phase-.18)*a
  const twist=cos(phase-.15)*a
  // A low, brief compression just after contact, then rise through mid-stance.
- const rise=(-1.05+1.32*cos(2*phase-.79)+.29*cos(4*phase-1.58))*a
- const hip=2.04*load-1.55*(1-a)
- const chest=1.24*load-.88*(1-a)
- const shoulder=-.72*twist+.62*(1-a)
+ const rise=(-1.36+1.58*cos(2*phase-.62)+.18*cos(4*phase-1.24))*a
+ const hip=1.82*load-1.55*(1-a)
+ const chest=1.15*load-.52*a*cos(phase-.22)-.88*(1-a)
+ const shoulder=-1.03*twist+.62*(1-a)
  const leg=side=>{
    const u=(step+(side<0?.5:0))%1
-   const plant=.59
+   const plant=.615
    const q=Math.max(0,(u-plant)/(1-plant))
    // Toe rolls off before the foot passes the support leg. The swing
    // trajectory meets the ground with the velocity of the planted foot.
    const roll=a*Math.sin(PI*Math.min(1,Math.max(0,(u-.43)/.41)))**1.32
    const high=a*sin(PI*q)**1.6
    const depth=(.39-1.56*u+1.56*q*q*(3-2*q))*a+.24*side*(1-a)
-   const heel=.099*roll+.066*high
-   const x=side*(5.1-1.65*a+.72*high)+hip*.09
+   const heel=.075*roll+.061*high
+   const x=side*(4.5-1.29*a+1.29*high)+.25*hip*high
    const ground=-78+78*14/(14+depth)
    const y=ground-71*heel
    // Two links with the knee bending forward; project back to the camera.
@@ -30,12 +30,15 @@ function gait(d,time,speed){
    const kneeZ=depth*.5+bend*dy/length
    const kneeH=hipHeight-.5*dy+bend*depth/length
    const kneeY=-78+(78-71*kneeH)*14/(14+kneeZ)
-   return {side,x,y,depth,ground,roll,high,kneeY,kneeX:side*4.45+.48*hip}
+   return {side,x,y,depth,ground,roll,high,kneeY,kneeX:side*(4.45-1.05*a)+.48*hip}
  }
  const breeze=sin(2.55*time)+.38*sin(4.7*time-1.2)
  const sweep=2.3*breeze+a*(3.4*sin(phase-1.66)+1.7*sin(2*phase-1.41))
  const lift=2.8*sin(time*2.55-.7)+a*(3.65*cos(phase-1.47)+1.8*sin(2*phase-1.85))
- return {phase,a,rise,load,twist,hip,chest,shoulder,sweep,lift,breeze,legs:[leg(-1),leg(1)]}
+ // The visible hem and the coloured fan share the same cubic curve.
+ const lag=sin(phase-2.15)*a+.58*sin(time*2.55-1.4)
+ const hemCurve=[10,-75,14+1.4*lag,-56,36+sweep*.66,-50-lift*.63+lag,46+sweep,-40-lift]
+ return {phase,a,rise,load,twist,hip,chest,shoulder,sweep,lift,breeze,hemCurve,legs:[leg(-1),leg(1)]}
 }
 
 function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
@@ -49,7 +52,6 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
  const silk=color(0xffffff,0x31353e,0x332078,0x390d18,0x17103c,0xffffff)
  const lining=color(0xffffff,0x242730,0x571367,0x410710,0x150d36,0xd5d0e8)
  const seam=color(0x45454b,0x464852,0x754397,0x641022,0xad83e7,0xb49eca)
- const piping=color(0x181920,0xff6832,0xff298c,0xff1f38,0x67ffff,0xa6c765)
  const metal=color(0x3b3c42,0xb7b5aa,0x57e4ff,0xab4347,0xf1d2ff,0xbaa088)
  const hair=color(0xffffff,0x0c0e13,0x0b0627,0x0c0509,0x070518,0x41394e)
  const hairLight=color(0x696971,0x343744,0x402575,0x460e17,0x8e6cc1,0x8e758d)
@@ -84,10 +86,10 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
  function arm(side){
    // Shoulder leads the opposite foot. Foreshortening and elbow angle
    // change with the depth of the wrist, even from a rear camera.
-   const back=side*(.96*twist+.18*(1-a))
+   const back=side*(.88*cos(phase-.48)*a+.18*(1-a))
    const elbow=2.55+.72*a+1.2*back
    const wrist=1.44+.7*a+3.15*back+.54*sin(phase-.15)*a*side
-   const drop=38.6-4.7*back**2+3.68*back
+   const drop=40.2-4.5*back**2+4.84*back
    c.save();c.translate(chest,rise*.8+side*shoulder);c.scale(side,1);c.translate(12.65,-105.3)
    c.save();c.translate(wrist,drop);c.rotate(.09-.24*back)
    path('M-2 -2L2 -1 2.7 3.2 2 6.3 1 7.4 -.4 7.1 -1.6 6.5 -2.4 4.4 -2.5 2.2Z',shade,edge,.58)
@@ -97,52 +99,35 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
       Q${elbow+3.2} 23 ${wrist+2.72} ${drop}l-5.55 .5 L${elbow-3.6} 22.2 l-.5 -2.4 L-3.6 10Z`,
       grad(-4,elbow+3,[[0,shade],[.63,coat],[1,silk]]))
    trace(`M${elbow-3.7} 19l4 -1.7 M${elbow-2} 21.2l3 1.1 M${wrist-2.8} ${drop-3}l5.6 -.57`)
-   if(side===-1){
-     path('M-3 7.8L3.4 7.2 3.75 10.6 -3 11.4Z',lining,seam,.46)
-     trace('M-.3 8.7L2.9 8.34',piping,1.12)
-   }
    c.restore()
  }
- function tails(){
-   // Two separate vent panels. The hem trails the belt and folds back
-   // on itself at the windward tip, leaving the lower stride visible.
-   const tip=39+sweep,top=-35-lift
-   const fold=2.3*sin(phase-.85)*a+1.6*sin(time*2.55-.9)
-   const left=-10+sweep*.34-2*legs[0].high
-   const low=-24+fold-2*legs[0].high, curl=2.8*sin(time*2.55-1.7)+1.3*twist
-   c.save();c.translate(hip,rise*.72)
-   // A continuous back with a deep vent and a rolled, wind-lifted lining.
-   path(`M-9 -77L9 -77 Q14 -50 ${tip} ${top}
-     Q${tip-10} ${top+13} 9 ${low+2} L${left} ${low-3}Z`,shade)
-   path(`M-9 -78 C-13 -65 -12 -40 ${left} ${low}
-     Q${left+5} ${low-1.9} 2 ${low+1} L1 -49
-     Q4 -33 8 ${low+3} C20 ${low+6} ${tip-7} ${top+7} ${tip} ${top}
-     C${tip-9} ${top-9} 14 -54 9 -78 Z`,
-     grad(-12,tip,[[0,silk],[.12,coat],[.26,shade],[.45,coat],[.59,silk],[.81,coat],[1,shade]]))
-   panel(`M-8 -75Q-10 -50 ${left+3} ${low-1} Q-6 -40 -8 -75 M5 -71 Q10 -40 17 ${low+2} Q9 -46 5 -71`,lining)
-   trace(`M0 -75 Q-1 -60 1 -49 M-7 -71 Q-8 -43 ${left+5} ${low-3}
-     M9 -66 Q16 -46 ${tip-6} ${top+1}`,seam,.35)
-   path(`M8 ${low+3} C19 ${low+1+curl} ${tip-7} ${top+6} ${tip} ${top} Q${tip-14} ${top+14+curl} 8 ${low+3}Z`,lining,edge,.45)
-   trace(`M${tip-10} ${top+6+curl*.4} Q${tip-7} ${top+5+curl*.23} ${tip-3} ${top+2}`,piping,.72)
-   c.restore()
- }
- function jacket(){
-   c.save();c.translate(hip,rise*.81)
-   const dx=chest-hip
-   c.transform(1,0,-dx/28,1,-dx*77/28,0)
-   c.translate(0,-77)
-   const l=-27.9-shoulder,r=-27.9+shoulder
-   path(`M-5 -31L-13 ${l} Q-14 -23 -12.1 -17 L-9.2 -4 -9.35 1.4
-      Q0 2 9.4 1.4L9.35 -4 12 -16 Q14 -25 13 ${r}L5 -31Z`,
-      grad(-13,13,[[0,silk],[.16,coat],[.58,shade],[.88,coat],[1,silk]]))
-   path(`M-5 -31 L-13 ${l} L-12.1 ${l+8} Q${twist} -21.5 12 ${r+7.8} L13 ${r} 5 -31Z`,coat,edge,.64)
-   trace(`M-11.6 ${l+.9}L-6 -29.1 M-10 ${l+6.5} Q1 -22.3 10 ${r+6.25} M${twist} -19.9L0 -3`,seam,.46)
-   trace('M-9 -16L-6 -6 -8 -7 M10 -15L6 -5 9 -6',seam,.48)
-   path('M-9.3 -3Q0 -2.3 9.35 -3L9.5 .2Q0 1.1 -9.45 .2Z',shade,edge,.58)
-   path('M3 -2.8H7V.25H3Z',lining,metal,.5)
-   trace('M4.9 -1.38H7',metal,.58)
-   path('M-1.4 -27.3 L1.4 -27.3 1.4 -21.4 0 -20.1 -1.4 -21.4Z',lining,edge,.48)
-   trace('M0 -25.8V-22',piping,1.22)
+ // One uninterrupted piece of cloth, from the shoulders to the calf.
+ function overcoat(){
+   const x=chest-hip, left=-12+.25*sweep-legs[0].high
+   const hem=-22+1.6*sin(phase-.97)*a+1.1*sin(time*2.55-.9)
+   const [u,v,bx,by,cx,cy,tip,y]=pose.hemCurve
+   const curl=2.8*sin(time*2.55-1.7)+1.3*twist
+   c.save();c.translate(hip,rise*.83)
+   path(`M-10 -62Q17 -42 ${tip} ${y}Q${tip-6} ${y+9} ${tip-13} ${y+9+curl}
+      Q22 ${hem+5} 9 ${hem+2}L${left} ${hem-3}Z`,shade)
+   const cloth=`M${x-5} -109L${x-13} ${-105-shoulder}
+     C${x-14} -92 -9 -87 -10 -73Q-14 -47 ${left} ${hem}
+     Q-7 ${hem-1} 1 ${hem+1}L2 -46 Q4 -30 8 ${hem+2}
+     C21 ${hem+6} ${tip-8} ${y+4+curl} ${tip} ${y}
+     C${cx} ${cy} ${bx} ${by} ${u} ${v}Q10 -88 ${x+13} ${-105+shoulder}L${x+5} -109Z`
+   path(cloth,grad(-13,tip,[[0,silk],[.13,coat],[.26,shade],[.44,coat],[.65,silk],[1,shade]]))
+   c.clip(new Path2D(cloth))
+   c.globalAlpha*=.58
+   panel(`M-9 -96Q-5 -73 ${left+4} ${hem}Q-9 -56 -9 -96 M4 -82Q7 -42 19 ${hem+3}Q9 -55 4 -82 M6 -77Q17 -47 ${tip} ${y}Q16 -45 6 -77`,lining)
+   trace(`M${x} -107 Q-2 -81 2 -46 M-7 -83Q-6 -63 ${left+5} ${hem-3}
+     M8 -82 Q11 -49 ${tip-7} ${y+2}`,seam,.41)
+   // Tension folds radiate from the raised edge, relaxing below the waist.
+   trace(`M${x-10} -103 Q-5 -97 -7 -83 M${x+9} -102 Q5 -91 7 -80
+     M-9 -80 Q-12 -48 ${left+2} ${hem-4} M-3 -71 Q-1 -48 ${-4+sweep*.21} ${hem-1}
+     M4 -70 Q9 -48 ${tip-17} ${y+10} M5 -64 Q10 -35 17 ${hem+1}
+     M9 -65 Q18 -51 ${tip-2} ${y+1}`,seam,.32)
+   trace(`M${left} ${hem-2}Q-5 ${hem-3} 0 ${hem-1}
+     M9 ${hem}C22 ${hem+4} ${tip-10} ${y+3+curl} ${tip} ${y-2}`,silk,.62)
    c.restore()
  }
  function head(){
@@ -175,7 +160,7 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
      leg(item)
      c.restore()
    }
-   tails();jacket()
+   overcoat()
    arm(-1);arm(1);head()
    c.restore()
  }

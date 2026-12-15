@@ -46,10 +46,14 @@ function render(){
   // seam, water glint, hover hitbox and the origin of the reading panel.
   const x=1122+38*Math.sin(distance*2*Math.PI)
   // Long jumps travel farther with the camera, not faster with the feet.
-  const step=distance<1&&!flight?.skip ? distance*2 : flight?.skip ? distance-flight.skip*(distance-flight.from)/(goal-flight.from) : distance
-  terrain(distance,time,x,hover,step)
-  art(ctx,distance,time,stride,typeOpacity,step)
-  world.style.setProperty('--seam',x/16.72+'%')
+  const step=2*(flight?.skip ? distance-flight.skip*(distance-flight.from)/(goal-flight.from) : distance)
+  // Tie parallax to the planted foot, so reversing retraces the same arc.
+  const phase=step*2*Math.PI
+  const weight=reduced.matches?0:stride*stride*(3-2*stride)
+  const camera={x:14*weight*Math.sin(phase-.28),y:5*weight*Math.cos(2*phase-.62)}
+  terrain(distance,time,x,hover,step,camera)
+  art(ctx,distance,time,stride,typeOpacity,step,camera)
+  world.style.setProperty('--seam',(x+camera.x)/16.72+'%')
   const next=Math.round(distance)
   if(next!==active||!document.body.dataset.ready){
     active=next
@@ -83,33 +87,24 @@ function tick(now){
   if(reduced.matches){
     flight=null;distance=goal;velocity=stride=0;hover=target
   }else{
-    if(flight?.intro){
-      // owan-lin.github.io @ 0aee0ae: continuous travel only up to Wasteland.
-      const error=goal-distance
+    if(flight){
+      // All full transitions use the opening's travel curve in normalized units.
+      // Partial wheel movements keep their original distance and momentum.
+      const scale=flight.scale
+      const error=(goal-distance)/scale
       const desired=Math.tanh(error*7.4)*.6
       velocity+=(desired-velocity)*(1-Math.exp(-dt*12))
-      // Ease the stride through quick direction changes without snapping to idle.
       const drive=Math.min(1,Math.hypot(velocity,.45*desired)*2.22)
       stride+=(drive-stride)*(1-Math.exp(-dt*18))
-      distance=Math.min(1,clamp(distance+velocity*dt))
+      const next=clamp(distance+velocity*scale*dt)
+      distance=error===0||error*(goal-next)<0?goal:next
+      if(flight.intro)distance=Math.min(1,distance)
       if(Math.abs(error)<.00065&&Math.abs(velocity)<.006){distance=goal;velocity=stride=0;flight=null}
-    }else if(flight){
-      // Short acceleration, constant walking cadence, then land exactly at the seam.
-      const {from,start,ms,initialStride}=flight
-      const u=Math.min(1,Math.max(0,(now-start)/ms)), r=.18
-      const x=Math.min(u,1-u)
-      const area=x<r?x*x/(2*r):x-r/2
-      const progress=area/(1-r)
-      distance=from+(goal-from)*(u<.5?progress:1-progress)
-      velocity=(goal-from)*1000/ms*Math.min(1,x/r)/(1-r)
-      stride=Math.max(initialStride*(1-Math.min(1,u/r)),Math.min(1,Math.abs(velocity)))
-      if(u===1){distance=goal;flight=null;velocity=stride=0}
     }
-    if(distance>0)time+=dt
-    else time=0
+    time+=dt
   }
   render()
-  if(!reduced.matches&&(distance>0||goal!==distance||velocity||flight||Math.abs(target-hover)>.001))wake()
+  if(!reduced.matches)wake()
 }
 function seek(n){
   const dest=clamp(n)
@@ -117,8 +112,8 @@ function seek(n){
   goal=dest
   const span=Math.abs(goal-distance), start=performance.now()
   const skip=Math.sign(goal-distance)*Math.max(0,Math.floor(span)-1)
-  if(span&&distance<=1&&goal<=1)flight={intro:true}
-  else flight=span?{from:distance,skip,initialStride:stride,start,ms:Math.min(1480,1040*Math.sqrt(span))}:null
+  const intro=distance<=1&&goal<=1
+  flight=span?{intro,from:distance,skip,scale:Math.max(1,span)}:null
   if(!span)velocity=stride=0
   if(!request)previous=start
   wake()
@@ -266,3 +261,4 @@ canvas.addEventListener('webglcontextrestored',()=>{terrain=landscape(canvas);si
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
 size()
 if(chapterOf()>0)route()
+if(!reduced.matches)wake()
