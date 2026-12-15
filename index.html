@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>TRUTH STANDS ALONE. — 林一 / Owan Lin</title>
+<meta name="description" content="林一的个人网站。穿过五个世界，看作品、随笔与实验。">
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="design.css">
+<script src="landscape.js" defer></script>
+<script src="traveler.js" defer></script>
+<script src="scene.js" defer></script>
+<script src="journey.js" defer></script>
+</head>
+<body>
+<main id="world" aria-label="真理孑然 · Owan Lin">
+<h1 class="reader">Truth Stands Alone. 林一的个人网站</h1>
+<p class="reader" id="guide">滚动或按方向键行走，点击发光的切缝或按回车键进入章节。按 Escape 返回。</p>
+<canvas id="stage" aria-describedby="guide" aria-label="黑白线稿中的旅人"></canvas>
+<canvas id="air" aria-hidden="true"></canvas>
+<button id="gate" hidden><span><i aria-hidden="true"></i>OPEN</span></button>
+<button id="advance" aria-label="向前走">SCROLL ↓</button>
+<div id="announce" class="reader" role="status"></div>
+</main>
+<dialog id="inside" aria-labelledby="heading">
+  <div id="artwork" aria-hidden="true"></div>
+  <div id="page">
+    <header><span id="number"></span><span id="section"></span>
+    <button id="back" aria-label="关闭章节，返回旅程">BACK <i aria-hidden="true"></i></button></header>
+    <article id="copy"></article>
+    <footer><button id="next"><span></span><svg viewBox="0 0 60 18" fill="none" stroke="currentColor" aria-hidden="true"><path d="M0 9h58L49 1m9 8-9 8"/></svg></button></footer>
+  </div>
+</dialog>
+<template id="about">
+  <h2 id="heading">OWAN<br>LIN<span>.</span></h2>
+  <h3>林一　/　西雅图</h3>
+  <p>我在华盛顿大学读计算机科学，也在 Think Academy Bellevue 做教学运营。</p>
+  <p>有时我写一个程序，把散落在不同网页上的课程排进同一张日历。有时我写一个故事，让两座相隔二十七分钟的电话亭接通。</p>
+  <p>这次我想试试，能不能把翻阅个人网站这件事，变成一个人走过五个世界的过程。</p>
+</template>
+<template id="work">
+  <h2 id="heading">早到<br>二十七分钟<span>。</span></h2>
+  <h3>奶家恋爱物语　/　互动视觉小说</h3>
+  <p>南汐站，17:42。西亭的电话拨出去，东亭在 17:15 响起。你有二十七分钟，可以对过去的人说一句话。</p>
+  <blockquote>「请勿向过去的旅客推销商品。」<small>南汐站 · 停运通知</small></blockquote>
+  <div class="links"><a href="https://owan-lin.github.io/naijia-love-story/" target="_blank" rel="noopener">进入故事 ↗</a><a href="https://owan-lin.github.io/naijia-love-story/boards.html" target="_blank" rel="noopener">看分镜 ↗</a></div>
+</template>
+<template id="essay">
+  <h2 id="heading">画面以外</h2>
+  <h3>RED TIDE　/　随笔</h3>
+  <p>第一根电线杆上有两台摄像机。你走过来的时候，它们都朝着你。</p>
+  <p>我试着想象，假如把这段路上的监控录像拼起来，能拼出怎样一个人。</p>
+  <p>他在水里停了六秒。第七秒，他向右偏了一点。镜头很清楚，连衣角的方向都记下来了。</p>
+  <p>可他是在等水面平静，好看看自己的倒影，还是忽然想起了一个忘记回的电话？</p>
+  <p>我把进度条拉回第七秒。<br>他又向右偏了一点。</p>
+</template>
+<template id="lab">
+  <h2 id="heading">UW<span>Master</span></h2>
+  <h3>课程与任务面板　/　LOCAL FIRST</h3>
+  <p>同一门课的阅读、作业和考试可能分散在好几个页面里。我想在打开电脑的时候，先看到今天要做的事。</p>
+  <p>UWMaster 把课程快照、待办和日历放在一起。每条记录保留原来的出处，日期有疑问就回到课程页面核对。</p>
+  <details><summary>数据怎样留在本地？</summary><p>面板只在本机运行。课程快照和个人完成记录分开保存，更新课程时保留自己的笔记和进度。面板不保存学校账户的登录凭证。</p></details>
+</template>
+<template id="end">
+  <h2 id="heading">See you<span>.</span></h2>
+  <h3>西雅图　/　<time id="clock"></time></h3>
+  <p>走到这里，第一幅画里的线条又出现了。<br>这一次，缝隙里长出了叶子。</p>
+  <p>谢谢你陪我走过这段路。</p>
+  <div class="links"><a href="https://github.com/owan-lin" target="_blank" rel="noopener">GitHub ↗</a><button id="home">回到起点 ↑</button></div>
+</template>
+<noscript>请开启 JavaScript 体验滚动旅程。</noscript>
+</body></html>
