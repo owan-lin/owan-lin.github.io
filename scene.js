@@ -262,7 +262,7 @@ const art=(()=>{
    c.restore()
  }
  const neon='M54 413V288L195 413V288 M346 288H231Q215 288 215 305V396Q215 413 231 413H346 M215 347H335 M405 288H466Q512 288 512 335V366Q512 413 466 413H405Q358 413 358 366V335Q358 288 405 288 M528 413V288L664 413V288'
- function title(d,opacity,camera){
+ function title(d,opacity,lift){
    if(opacity<=0)return
    c.save()
    c.globalAlpha=opacity
@@ -270,7 +270,7 @@ const art=(()=>{
    if(ratio<.78){c.translate(32,65);c.scale(.91,.91*ratio)}
    else if(ratio>1.12)c.scale(1/ratio,1)
    if(ratio>=.78){
-     c.beginPath();c.moveTo(0,0);c.lineTo(949+camera.x+camera.y/1.53,0);c.lineTo(480+camera.x,718+camera.y);c.lineTo(0,718+camera.y);c.clip()
+     c.beginPath();c.moveTo(0,0);c.lineTo(949+lift/1.53,0);c.lineTo(480,718+lift);c.lineTo(0,718+lift);c.clip()
    }
    c.beginPath();c.rect(0,84,1020,572);c.clip()
    const base=Math.floor(d)
@@ -320,7 +320,7 @@ const art=(()=>{
    ['#ffacc0','M1482 142Q1556 86 1657 56Q1606 78 1584 112Q1547 102 1482 142Z'],
    ['#00efce','M1533 328L1557 294L1586 279L1603 283L1588 304L1556 320L1546 316Z M1183 332L1248 294L1243 303L1183 336Z M1508 645L1569 621L1567 625Z M1457 684L1495 668L1494 672Z']
  ].map(([color,d])=>[color,d.match(/[A-Z]|\d+/g).map(v=>isNaN(v)?v:Number(v))])
- function cape(t,amount,d,pose,camera){
+ function cape(t,amount,d,pose){
    if(amount<.001)return
    const x=859+pose.chest,y=732+pose.rise*.8+pose.shoulder
    const gloss=(a,b,u,v,...stops)=>{
@@ -371,7 +371,7 @@ const art=(()=>{
      const x=855+rnd(i+22)*760+5*sin(t+i),y=807+42*rnd(i)
      line(x,y,x+9+104*rnd(2*i),y,i%3?'#b6f9ffb3':'#ff39b56e',.67+rnd(i+8)*2.49)
    }
-   const cut=1122+38*sin(d*2*PI)+camera.x
+   const cut=1122+38*sin(d*2*PI)
    line(cut,0,cut,746,'#ff0a9fbc',4.3)
    line(cut,746,cut,941,'#a9018ccc',3.7)
    c.restore()
@@ -552,17 +552,17 @@ const art=(()=>{
    }
    c.restore()
  }
- function foliage(t,w,camera){
+ function foliage(t,w,lift){
    if(w<=.001)return
    c.save();c.globalAlpha=w
-   c.save();c.translate(camera.x,camera.y);lifeEdges();c.restore()
+   c.save();c.translate(0,lift);lifeEdges();c.restore()
    line(0,751,1672,751,'#a5a5cc61',.83)
    for(let i=0;i<90;i++){
      const x=1672*rnd(i+75),y=754+151*rnd(i)**3
      line(x,y,x+24+68*rnd(i+16)+4*sin(t+i),y,['#dbb3bb48','#c8db9d49','#a4a9e144'][i%3],.76)
    }
    const washes=['#aec9ee60','#f9adc65e','#f7cd5c70','#98dbbc74','#c7b5de62']
-   c.save();c.translate(1127+camera.x,camera.y);c.transform(1,0,(.025*sin(t*1.09)+.007*sin(2.33*t)),w,0,0);c.translate(-489,0)
+   c.save();c.translate(1127,lift);c.transform(1,0,(.025*sin(t*1.09)+.007*sin(2.33*t)),w,0,0);c.translate(-489,0)
    const trails=[
      'M489 -7C492 116 490 187 450 239C408 301 356 320 332 352S210 466 258 489',
      'M486 -8C512 143 431 215 445 322C469 450 429 450 389 540S336 615 327 681',
@@ -680,12 +680,12 @@ const art=(()=>{
    })
    c.restore()
  }
- return function draw(ctx,d,t,v,typeOpacity,step=d,camera={x:0,y:0}){
+ return function draw(ctx,d,t,v,typeOpacity,step=d,lift=0){
    c=ctx;c.clearRect(0,0,1672,941)
    const w=[0,1,2,3,4,5].map(i=>smooth((d-i+.93)/.85)-smooth((d-i-.08)/.85))
-   c.save();c.translate(camera.x*.38,camera.y*.38);horizon(w,t);c.restore()
-   c.save();c.translate(camera.x*.57,camera.y*.57);power(d,t,w);c.restore()
-   title(d,typeOpacity,camera)
+   horizon(w,t)
+   power(d,t,w)
+   title(d,typeOpacity,lift)
    const pose=gait(step,t,v)
    // Breathing and breeze continue between steps, without advancing distance.
    const rest=1-min(1,Math.abs(v))
@@ -705,8 +705,8 @@ const art=(()=>{
      }
      c.restore()
    }
-   cape(t,smooth((d-1.09)/.91)*smooth((2.9-d)/.83),d,pose,camera)
-   foliage(t,w[5],camera)
+   cape(t,smooth((d-1.09)/.91)*smooth((2.9-d)/.83),d,pose)
+   foliage(t,w[5],lift)
    if(d<1){w[1]=smooth((d-.21)/.2);w[0]=1-w[1]}
    walk(c,step,t,v,w,pose)
  }

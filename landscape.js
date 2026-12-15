@@ -18,7 +18,8 @@ function landscape(canvas){
  shader(gl.FRAGMENT_SHADER,`
  precision highp float;
  uniform sampler2D field;
- uniform vec2 res,camera;
+ uniform vec2 res;
+ uniform float beamLift;
  uniform vec4 view;
  uniform float path,clock,cut,hover,steps;
  out vec4 color;
@@ -230,11 +231,11 @@ function landscape(canvas){
    float swell=sin(2.8*d+4.*wind+1.4*wave-clock*.82);
    float glint=smoothstep(.76,1.,swell)*smoothstep(.48,.73,wind);
    float jitter=(wave+q-1.)*(4.+scale*26.);
-   float dist=abs(p.x+jitter-cut-camera.x);
+   float dist=abs(p.x+jitter-cut);
    float tidal=fb(pos*vec2(.52,1.7))+N(pos*vec2(6.,19.))*.065;
    if(waste>0.){
      jitter=mix(jitter,(wave+q-1.)*(4.+scale*17.),waste);
-     dist=abs(p.x+jitter-cut-camera.x);
+     dist=abs(p.x+jitter-cut);
      float bankField=fb(pos*vec2(.48,1.17))+.098*N(pos*vec2(8.,23.));
      bankField+=scale*(.094-p.x*.000096)-.11*exp(-abs(p.x-850.)*.009);
      tidal=mix(tidal,mix(.42,bankField,smoothstep(0.,31.,d)),waste);
@@ -260,7 +261,7 @@ function landscape(canvas){
    float stones=fb(pos*vec2(9.,17.));
    float rubble=stroke(stones-.56,.041)*smoothstep(.626,.718,tidal);
    vec3 line=vec3(1.-(.79*edge+.43*rubble+.37*q*rip+.23*glint)*faint-.32*rings);
-   line-=.67*stroke(abs(p.x+jitter*.24-cut-camera.x)-6.,1.5);
+   line-=.67*stroke(abs(p.x+jitter*.24-cut)-6.,1.5);
    line-=.34*stroke(crease-.8,.17)*wake;
    float reflected=fb(vec2(p.x*.004,.84+.15*wave+.05*q));
    vec3 sea=vec3(.48,.49,.503)+.42*(reflected-.5)+.105*(wind-.5)+.033*swell-.213*scale;
@@ -286,7 +287,7 @@ function landscape(canvas){
    flood+=vec3(.54,.16,.105)*exp(-dist*.049)*(.21+wave*q);
    flood-=vec3(.19,.0,.012)*smoothstep(.62,.81,tidal)*faint;
    vec3 digit=vec3(.008,.007,.059)+vec3(.55,.47,.9)*smoothstep(.88,.95,wave)*faint;
-   digit+=vec3(1.,.0,.55)*stroke(abs(p.x-cut-camera.x+jitter*.21),1.4);
+   digit+=vec3(1.,.0,.55)*stroke(abs(p.x-cut+jitter*.21),1.4);
    digit+=vec3(.41,.012,.36)*exp(-dist*.061)*wave;
    digit+=vec3(.02,.34,.48)*stroke(tidal-.66,.012)*faint;
    pop+=vec3(.19,.09,.02)*edge*faint;
@@ -301,13 +302,13 @@ function landscape(canvas){
    palette(p);
    vec3 c;
    if(p.y<746.){
-     c=beam(p-camera,sky(p-camera*.38));
-     float x=abs(p.x-cut-camera.x);
+     c=beam(p-vec2(0.,beamLift),sky(p));
+     float x=abs(p.x-cut);
      float halo=(1.+hover)*(.24*waste+red*.55+night*.19);
      halo*=1.+(.27*waste+.32*red+.39*night)*sin(clock*2.1-p.y*.004);
      float gleam=abs(p.y-900.*fract(clock*.24)+70.);
      halo+=(.22*waste+.39*red+.29*night)*exp(-gleam*.013);
-     float end=718.-.155*(cut-480.)+camera.y;
+     float end=718.-.155*(cut-480.)+beamLift;
      float attenuation=1.-waste*.75*smoothstep(end,end+60.,p.y);
      c+=lamp*(exp(-x*.054)*halo+hover*exp(-x*.02)*.17)*lit;
      float w=1.85+fire*.82+hover*1.5;
@@ -334,10 +335,10 @@ function landscape(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  const loc=key=>gl.getUniformLocation(program,key)
  const u=['path','clock','cut','hover','steps'].map(loc),res=loc('res')
- const view=loc('view'),camera=loc('camera')
- return (d,t,x,h,steps=d,offset={x:0,y:0},left=0,top=0,width=1672,height=941)=>{
+ const view=loc('view'),lift=loc('beamLift')
+ return (d,t,x,h,steps=d,beamOffset=0,left=0,top=0,width=1672,height=941)=>{
    gl.viewport(0,0,canvas.width,canvas.height)
-   gl.uniform2f(camera,offset.x,offset.y)
+   gl.uniform1f(lift,beamOffset)
    gl.uniform4f(view,left,top,width,height)
    gl.uniform2f(res,canvas.width,canvas.height)
    ;[d,t,x,h,steps].forEach((v,i)=>gl.uniform1f(u[i],v))
