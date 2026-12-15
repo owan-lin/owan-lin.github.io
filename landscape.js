@@ -20,7 +20,7 @@ function landscape(canvas){
  uniform sampler2D field;
  uniform vec2 res;
  uniform vec4 view;
- uniform float path,clock,cut,hover;
+ uniform float path,clock,cut,hover,steps;
  out vec4 color;
  const vec3 white=vec3(1.);
  const vec3 ink=vec3(.035,.046,.06);
@@ -60,8 +60,10 @@ function landscape(canvas){
    vec3 overcast=mix(vec3(.76,.775,.79),vec3(.57,.595,.612),h)+clouds;
    overcast+=.135*exp(-abs(p.y-710.)*.013);
    vec3 pop=mix(vec3(1.,.999,1.),vec3(.48,.922,1.),h*h);
+   overcast+=.052*exp(-abs(p.y-737.)*.022)*(.38+v);
    vec3 dusk=mix(vec3(.054,.028,.02),vec3(.55,.235,.116),h*h*h)+.11*v;
    dusk*=1.-.37*sat(p.x/950.);
+   dusk+=vec3(.069,.024,.012)*clouds+vec3(.16,.026,.0)*exp(-abs(p.y-745.)*.014);
    vec3 c=overcast*waste+pop*fire+dusk*red+vec3(.006,.007,.055)*night+
      (vec3(1.,.999,.993)+clouds*.05)*life;
    return mix(white,c,lit);
@@ -104,8 +106,12 @@ function landscape(canvas){
  }
  vec3 beam(vec2 p,vec3 skyColor){
    float x=p.x-480., y=718.-p.y;
-     const float top=1.53, edge=.472, bottom=.155;
-   float outer=min((top*x-y)*.548,y-bottom*x);
+   const float top=1.53, edge=.472, bottom=.155;
+   // Stop both planes at the same depth. The far rim is vertical on
+   // the side and horizontal underneath, clear of the power lines.
+   const float farInv=58.;
+   float rim=min(x-farInv,y-edge*farInv);
+   float outer=min(rim,min((top*x-y)*.548,y-bottom*x));
    if(outer< -2.)return skyColor;
    bool side=y>edge*x;
    // The underside and front share the same depth at their common edge.
@@ -133,14 +139,21 @@ function landscape(canvas){
    rust+=vec3(.065,.0,.0)*exp(-dist*.008);
    float gridX=cells(uv.x,2.4,dx*1.08);
    float gridY=cells(uv.y,side?5.2:3.3,dx*1.05);
-   float lines=max(max(gridX,gridY)*.73,stroke(min(corner,outer),1.25));
+   float gridFade=smoothstep(64.,210.,inv);
+   float lines=max(max(gridX,gridY)*.73*gridFade,stroke(min(corner,outer),1.25));
    vec3 wire=mix(vec3(.007,.008,.055),mix(vec3(.08,1.,.985),vec3(.87,.66,1.),gridX),lines);
+   wire+=vec3(.07,.72,.82)*gridX*gridY*gridFade;
+   wire+=vec3(.0,.16,.26)*exp(-corner*.09);
+   rust+=vec3(.047,.017,.011)*(fb(uv*2.)-.38);
+   rust-=vec3(.019)*cells(uv.x,2.7,dx);
    vec3 leaf=vec3(.999,.996,1.)-.02*fb(uv*.9);
    float e=min(abs(outer),corner);
    leaf=mix(leaf,vec3(.74,.58,.81),stroke(e,1.1)*.76);
    leaf-=vec3(.015,.006,.0)*exp(-e*.025);
    vec3 b=slab*waste+pop*fire+rust*red+wire*night+leaf*life;
-   return mix(skyColor,b,smoothstep(-1.3,.35,outer));
+   float distant=smoothstep(farInv,farInv+120.,inv);
+   float contrast=mix(.43,1.,distant);
+   return mix(skyColor,b,contrast*smoothstep(-1.3,.35,outer));
  }
  vec3 water(vec2 p){
    float d=p.y-746., h=max(1.,d);
@@ -159,8 +172,8 @@ function landscape(canvas){
    float rip=stroke(wave-.35,.041)*smoothstep(.52,.68,tidal);
    float rings=0.;
    for(int j=0;j<3;j++){
-     float count=floor(path*4.)-float(j);
-     float age=(path*4.-count)/3.;
+     float count=floor(steps*2.)-float(j);
+     float age=(steps*2.-count)/3.;
      float foot=849.+(1.-2.*mod(count,2.))*4.;
      float ring=length(vec2((p.x-foot)*.115,d-76.-age*15.))-age*12.;
      rings+=stroke(ring,.64)*(1.-age);
@@ -176,10 +189,17 @@ function landscape(canvas){
    float shock=N(pos*vec2(.8,3.));
    pop=mix(pop,vec3(1.,.144,.594),smoothstep(.79,.82,shock)*faint);
    vec3 flood=vec3(.883,.001,.109)-vec3(.073,.0,.0)*scale+vec3(.065,.0,.0)*exp(-dist*.03);
+   flood+=vec3(.10,.023,.023)*(q+wave-.95)*faint;
+   flood+=vec3(.54,.16,.105)*exp(-dist*.049)*(.21+wave*q);
+   flood-=vec3(.19,.0,.012)*smoothstep(.62,.81,tidal)*faint;
    vec3 digit=vec3(.008,.007,.059)+vec3(.55,.47,.9)*smoothstep(.88,.95,wave)*faint;
    digit+=vec3(1.,.0,.55)*stroke(abs(p.x-cut+jitter*.21),1.4);
+   digit+=vec3(.41,.012,.36)*exp(-dist*.061)*wave;
+   digit+=vec3(.02,.34,.48)*stroke(tidal-.66,.012)*faint;
+   pop+=vec3(.19,.09,.02)*edge*faint;
    vec3 spring=vec3(1.,.996,.998)-vec3(.12,.19,.06)*edge*.7*faint;
    vec3 c=sea*waste+pop*fire+flood*red+digit*night+spring*life;
+
    c+=rings*(.36-.29*life);
    return mix(line,c,lit);
  }
@@ -216,13 +236,13 @@ function landscape(canvas){
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
  const loc=key=>gl.getUniformLocation(program,key)
- const u=['path','clock','cut','hover'].map(loc),res=loc('res')
+ const u=['path','clock','cut','hover','steps'].map(loc),res=loc('res')
  const view=loc('view')
- return (d,t,x,h,left=0,top=0,width=1672,height=941)=>{
+ return (d,t,x,h,steps=d,left=0,top=0,width=1672,height=941)=>{
    gl.viewport(0,0,canvas.width,canvas.height)
    gl.uniform4f(view,left,top,width,height)
    gl.uniform2f(res,canvas.width,canvas.height)
-   ;[d,t,x,h].forEach((v,i)=>gl.uniform1f(u[i],v))
+   ;[d,t,x,h,steps].forEach((v,i)=>gl.uniform1f(u[i],v))
    gl.drawArrays(gl.TRIANGLES,0,3)
  }
 }

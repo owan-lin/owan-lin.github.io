@@ -1,26 +1,26 @@
 // Behind the traveler, +x is screen right and +z is the walking direction.
-// 4 steps per chapter. All oscillators share one phase, including reversed travel.
+// 2 steps per chapter. All oscillators share one phase, including reversed travel.
 function gait(d,time,speed){
  const {sin,cos,PI}=Math
- const phase=4*PI*d, step=2*d, a=speed
+ const phase=2*PI*d, step=d, a=speed
  const load=sin(phase-.19)*a
  const twist=cos(phase-.15)*a
  // A low, brief compression just after contact, then rise through mid-stance.
  const rise=(-1.05+1.32*cos(2*phase-.79)+.29*cos(4*phase-1.58))*a
- const hip=1.52*load-.48*(1-a)
- const chest=.94*load
- const shoulder=-.92*twist
+ const hip=2.04*load-1.55*(1-a)
+ const chest=1.24*load-.88*(1-a)
+ const shoulder=-.72*twist+.62*(1-a)
  const leg=side=>{
    const u=(step+(side<0?.5:0))%1
-   const plant=.57
+   const plant=.59
    const q=Math.max(0,(u-plant)/(1-plant))
    // Toe rolls off before the foot passes the support leg. The swing
    // trajectory meets the ground with the velocity of the planted foot.
    const roll=a*Math.sin(PI*Math.min(1,Math.max(0,(u-.43)/.41)))**1.32
    const high=a*sin(PI*q)**1.6
-   const depth=(.39-1.56*u+1.56*q*q*(3-2*q))*a+.092*side*(1-a)
-   const heel=.083*roll+.108*high
-   const x=side*(5.65-1.64*a+1.32*high)+hip*.18
+   const depth=(.39-1.56*u+1.56*q*q*(3-2*q))*a+.24*side*(1-a)
+   const heel=.099*roll+.066*high
+   const x=side*(5.1-1.65*a+.72*high)+hip*.09
    const ground=-78+78*14/(14+depth)
    const y=ground-71*heel
    // Two links with the knee bending forward; project back to the camera.
@@ -30,10 +30,10 @@ function gait(d,time,speed){
    const kneeZ=depth*.5+bend*dy/length
    const kneeH=hipHeight-.5*dy+bend*depth/length
    const kneeY=-78+(78-71*kneeH)*14/(14+kneeZ)
-   return {side,x,y,depth,ground,roll,high,kneeY,kneeX:side*5.3+.57*hip}
+   return {side,x,y,depth,ground,roll,high,kneeY,kneeX:side*4.45+.48*hip}
  }
  const breeze=sin(2.55*time)+.38*sin(4.7*time-1.2)
- const sweep=3.35*breeze+a*(5.8*sin(phase-1.66)+1.7*sin(2*phase-1.41))
+ const sweep=2.3*breeze+a*(3.4*sin(phase-1.66)+1.7*sin(2*phase-1.41))
  const lift=2.8*sin(time*2.55-.7)+a*(3.65*cos(phase-1.47)+1.8*sin(2*phase-1.85))
  return {phase,a,rise,load,twist,hip,chest,shoulder,sweep,lift,breeze,legs:[leg(-1),leg(1)]}
 }
@@ -67,10 +67,10 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
    return g
  }
  function leg({x,y,side,kneeY,kneeX,roll,high}){
-   c.save();c.translate(x,y);c.scale(side,1)
+   c.save();c.translate(x,y);c.scale(side,1);c.rotate(-.08-.09*roll)
    // High ankle boot, heel and sole exposed during push-off.
-   const sole=1.05+roll*4.7
-   path('M-3.2 -14L3 -14 2.9 -7 Q4.7 -3.2 4 -.4L2.5 .3 -2.7 .15 -3.5 -1.8 -3 -6Z',shade)
+   const sole=1.05+roll*5.8
+   path('M-3.1 -14L3 -14 2.75 -7 Q4.9 -4 3.75 -.4L2.5 .3 -2.7 .15 -3.5 -1.8 -3 -6Z',shade)
    path('M-3.25 -1L-3.4 0Q-3 1.15 0 1L3.8 .4 4.2 -1.1 3.2 '+(-sole)+' -2.4 '+(-sole-.2)+'Z',lining,edge,.57)
    if(roll>.16)trace('M-2 '+(-sole+.5)+'L2.6 '+(-sole+.6)+'M-2 -1.3L2.8 -1.1',seam,.52)
    trace('M-3 -7.9L2.9 -8.6 M-3 -6.6L3 -7.3 M1 -6L1 -3.5',seam,.5)
@@ -84,16 +84,16 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
  function arm(side){
    // Shoulder leads the opposite foot. Foreshortening and elbow angle
    // change with the depth of the wrist, even from a rear camera.
-   const back=side*twist
-   const elbow=2.15+1.5*a+.92*back
-   const wrist=1.4+1.6*a+3.3*back+.72*sin(phase-.15)*a*side
-   const drop=37.8-6.3*back**2+2.65*back
-   c.save();c.translate(chest,rise*.8+side*shoulder);c.scale(side,1);c.translate(13,-104.9)
+   const back=side*(.96*twist+.18*(1-a))
+   const elbow=2.55+.72*a+1.2*back
+   const wrist=1.44+.7*a+3.15*back+.54*sin(phase-.15)*a*side
+   const drop=38.6-4.7*back**2+3.68*back
+   c.save();c.translate(chest,rise*.8+side*shoulder);c.scale(side,1);c.translate(12.65,-105.3)
    c.save();c.translate(wrist,drop);c.rotate(.09-.24*back)
    path('M-2 -2L2 -1 2.7 3.2 2 6.3 1 7.4 -.4 7.1 -1.6 6.5 -2.4 4.4 -2.5 2.2Z',shade,edge,.58)
    trace('M1.5 6.8L1.7 4.4 M.2 7L.25 5 M-2.1 2L-.7 3.8',seam,.4)
    c.restore()
-   path(`M-1.7 1.6 L.3 .1 Q3.3 1 3.45 5.8 L${elbow+2.7} 17.8 l-.35 1.9 .67 1.5
+   path(`M-2.3 1 L-.2 .36 Q3.05 1.8 3.28 6.4 L${elbow+2.7} 17.8 l-.35 1.9 .67 1.5
       Q${elbow+3.2} 23 ${wrist+2.72} ${drop}l-5.55 .5 L${elbow-3.6} 22.2 l-.5 -2.4 L-3.6 10Z`,
       grad(-4,elbow+3,[[0,shade],[.63,coat],[1,silk]]))
    trace(`M${elbow-3.7} 19l4 -1.7 M${elbow-2} 21.2l3 1.1 M${wrist-2.8} ${drop-3}l5.6 -.57`)
@@ -106,25 +106,24 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
  function tails(){
    // Two separate vent panels. The hem trails the belt and folds back
    // on itself at the windward tip, leaving the lower stride visible.
-   const tip=41+sweep,top=-44-lift,vent=-36+3*twist
-   const fall=-31+2.1*sin(phase-1.24)*a+breeze
-   const fold=2.7*sin(phase-.75)*a+1.45*sin(time*3.65)
-   const flare=2.6*legs[0].high
-   c.save();c.translate(hip,rise*.78)
-   path(`M-8 -76 L7 -76 Q12 -58 24 ${vent-4} Q8 ${vent-1} 0 ${fall-6}L-9 -35Z`,lining)
-   path(`M-8.6 -78 Q-11 -70 -11 -59 Q${-12-flare} ${fall-5} ${-9+sweep*.34-flare} ${fall+2-flare}
-      Q${-4+sweep*.27-flare} ${fall+1-flare} ${.8+sweep*.23-flare} ${fall+3-flare} L.6 -51 4 -75Z`,
-      grad(-12,1,[[0,silk],[.29,coat],[.93,shade],[1,seam]]))
-   trace(`M-6 -71 Q-8 -45 ${-5+sweep*.29-flare} ${fall-2-flare} M${-8+sweep*.34-flare} ${fall-.6-flare} l6 .7`)
-   path(`M0 -77 L9 -77 C12 -64 ${tip-17} ${top-9} ${tip} ${top}
-     L${tip-6} ${top+1.4} Q${tip-13} ${top+7+fold} ${tip-17} ${top+7.6+fold}
-     Q${tip-25} ${top+7.3+fold} ${8+2*twist} ${fall+2} Q${4-twist} -41 0 -51Z`,lining)
-   path(`M0 -77 L8.8 -77 Q12 -65 19 -60 C${tip-16} -54 ${tip-11} ${top-8} ${tip} ${top}
-     C${tip-10} ${top-3} ${tip-11} ${top+6+fold} ${tip-19} ${top+5.4+fold}
-     Q${tip-27} ${top+4+fold} ${7+twist} ${fall-1}
-     Q4 -42 0 -51Z`,grad(2,tip,[[0,shade],[.27,coat],[.49,silk],[.78,coat],[1,shade]]))
-   trace(`M4 -70 Q7 -56 ${tip-20} ${top+3+fold} M10 -67 Q19 -49 ${tip-8} ${top-1}`)
-   trace(`M${tip-17} ${top+6.8+fold} Q${tip-11} ${top+6+fold} ${tip-8} ${top+1.7}`,piping,.81)
+   const tip=39+sweep,top=-35-lift
+   const fold=2.3*sin(phase-.85)*a+1.6*sin(time*2.55-.9)
+   const left=-10+sweep*.34-2*legs[0].high
+   const low=-24+fold-2*legs[0].high, curl=2.8*sin(time*2.55-1.7)+1.3*twist
+   c.save();c.translate(hip,rise*.72)
+   // A continuous back with a deep vent and a rolled, wind-lifted lining.
+   path(`M-9 -77L9 -77 Q14 -50 ${tip} ${top}
+     Q${tip-10} ${top+13} 9 ${low+2} L${left} ${low-3}Z`,shade)
+   path(`M-9 -78 C-13 -65 -12 -40 ${left} ${low}
+     Q${left+5} ${low-1.9} 2 ${low+1} L1 -49
+     Q4 -33 8 ${low+3} C20 ${low+6} ${tip-7} ${top+7} ${tip} ${top}
+     C${tip-9} ${top-9} 14 -54 9 -78 Z`,
+     grad(-12,tip,[[0,silk],[.12,coat],[.26,shade],[.45,coat],[.59,silk],[.81,coat],[1,shade]]))
+   panel(`M-8 -75Q-10 -50 ${left+3} ${low-1} Q-6 -40 -8 -75 M5 -71 Q10 -40 17 ${low+2} Q9 -46 5 -71`,lining)
+   trace(`M0 -75 Q-1 -60 1 -49 M-7 -71 Q-8 -43 ${left+5} ${low-3}
+     M9 -66 Q16 -46 ${tip-6} ${top+1}`,seam,.35)
+   path(`M8 ${low+3} C19 ${low+1+curl} ${tip-7} ${top+6} ${tip} ${top} Q${tip-14} ${top+14+curl} 8 ${low+3}Z`,lining,edge,.45)
+   trace(`M${tip-10} ${top+6+curl*.4} Q${tip-7} ${top+5+curl*.23} ${tip-3} ${top+2}`,piping,.72)
    c.restore()
  }
  function jacket(){
@@ -147,9 +146,9 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
    c.restore()
  }
  function head(){
-   c.save();c.translate(.64*load-.5,rise*.57-108)
+   c.save();c.translate(.96*load-.8,rise*.65-108)
    c.rotate(.023*twist-.038)
-   c.translate(0,108)
+   c.scale(.84,.9);c.translate(0,108)
    path('M-4 -119 L-4.3 -107 4 -107 4 -118Z',skin)
    path('M-8 -113L-4 -111 7.8 -114 6 -107 Q0 -105 -6.5 -107Z',silk)
    trace('M-5 -109L6 -110.7',seam,.65)
@@ -157,17 +156,14 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
    trace('M-8 -116.7Q-8 -114.5 -6.8 -115.2',metal,.75)
    // Asymmetric layered hair. The small locks at the tips lag the coat.
    const flick=.66*breeze+.61*twist
-   path(`M-4 -112.5 Q-4 -115 -6.5 -116 L-6.1 -117 Q-8.2 -117 -9.4 -119.7
-      L-7.7 -119.2 Q-9.6 -121.9 -8.2 -125 L-10.1 -123.9
-      Q-9.2 -127 -5.1 -128.6 L-7.7 -128.9 Q-5.4 -131.1 -2.4 -130.5
-      Q-1.9 -132.3 1 -133.4 L.1 -131 Q3 -131.8 5.4 -133.1 L4 -130.5
-      Q7.5 -131.1 ${10.4+flick} -129.3 Q7.8 -129.7 6.6 -128.1
-      Q9 -125.7 ${11.7+flick} ${-126+flick} Q10.1 -124 8 -123.5
-      Q8.4 -121.5 10.6 -120.7 L7.6 -120.3 8.75 -118 6.3 -118.75
-      Q6.3 -116.2 7.45 -114.7 L4.7 -115.8 5 -112.6 2.6 -114.4
-      L1.8 -111.8 .25 -113.8 -1.3 -112.1 -2 -114.1Z`,hair,edge,.72)
-   trace('M-7.6 -124Q-6.8 -126.7 -2.9 -128.1 M-5.6 -125.7Q-.6 -126.2 2 -129.5 M-1.5 -121.9Q3 -123.2 4.8 -127.6 M-6.2 -121Q-5 -118 -3.7 -117.7 M3 -119L4 -116 M4 -125Q5 -123 8 -123.2',hairLight,.5)
-   trace(`M-3.5 -129Q-2.7 -133 .7 -134 M4 -129Q9 -133 ${12+flick} -130`,edge,.45)
+   path(`M-4 -112 Q-5 -116 -7 -117 L-6.7 -119 Q-9 -120 -8.6 -124
+     L-9.8 -122 Q-9 -128 -5.2 -129.5 L-7 -130
+     Q-3 -133 1 -132 Q4 -134 ${8+flick} -132 L5 -131
+     Q9 -131 ${11+flick} -128.5 L7 -129 Q9 -127 9 -124 L${11+flick} -125
+     Q10 -122 7.5 -121 L8.6 -119 Q7 -119 6 -120
+     Q6 -116 4 -114 L4 -116 L1 -112.6 L1 -114 Q-2 -114 -4 -112Z`,hair,edge,.63)
+   trace('M-7 -125 Q-5 -130 2 -130 M-6 -123 Q-1 -124 3 -129 M1 -122 Q5 -124 6 -127 M-5 -120 L-3 -117',hairLight,.44)
+   trace(`M-6 -128 Q-2 -134 ${4+flick} -133 M5 -129 Q10 -129 ${11+flick} -127`,edge,.39)
    c.restore()
  }
  function figure(mirror=false){
@@ -179,10 +175,13 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
      leg(item)
      c.restore()
    }
-   tails();jacket();arm(1);arm(-1);head()
+   tails();jacket()
+   arm(-1);arm(1);head()
    c.restore()
  }
  c.save();c.translate(849,824)
+ const m=c.getTransform()
+ c.scale(m.d/m.a,1)
  // Mirror the articulated pose in the water and break its outline with ripples.
  c.save()
  c.transform(1,0,.021*sin(2*time),-.89,0,1)
@@ -197,8 +196,8 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
  }
  c.restore()
  for(let i=0;i<3;i++){
-   const count=Math.floor(d*4)-i
-   const t=(d*4-count)/3
+   const count=Math.floor(d*2)-i
+   const t=(d*2-count)/3
    c.globalAlpha=(1-t)*(.13+.72*a)
    c.strokeStyle=paper+life>.5?seam:'#f4fbff'
    const side=count%2?-1:1
@@ -213,6 +212,12 @@ function walk(c,d,time,speed,weights,pose=gait(d,time,speed)){
        c.beginPath();c.ellipse(side*(4+dx),dy,.39,.87+.17*(j%3),side*dx*.06,0,2*PI);c.fill()
      }
    }
+ }
+ c.globalAlpha=1
+ // Soft contact shadow anchors the weight even on the brightest water.
+ for(const foot of legs){
+   c.globalAlpha=.18*(1-foot.high)*(1-foot.roll)
+   c.fillStyle=edge;c.beginPath();c.ellipse(foot.x,foot.ground+.7,6,1.1,0,0,2*PI);c.fill()
  }
  c.globalAlpha=1
  figure()

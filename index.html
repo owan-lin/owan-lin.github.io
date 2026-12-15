@@ -16,10 +16,11 @@
 <body>
 <main id="world" aria-label="真理孑然 · Owan Lin">
 <h1 class="reader">Truth Stands Alone. 林一的个人网站</h1>
-<p class="reader" id="guide">滚动或按方向键行走，点击发光的切缝或按回车键进入章节。按 Escape 返回。</p>
+<p class="reader" id="guide">滚动、上下轻扫或按方向键切换场景，点击发光的切缝或按回车键进入章节。按 Escape 返回。</p>
 <canvas id="stage" aria-describedby="guide" aria-label="黑白线稿中的旅人"></canvas>
 <canvas id="air" aria-hidden="true"></canvas>
 <button id="gate" hidden><span><i aria-hidden="true"></i>OPEN</span></button>
+<nav id="rail" aria-label="场景"></nav>
 <button id="advance" aria-label="向前走">SCROLL ↓</button>
 <div id="announce" class="reader" role="status"></div>
 </main>
@@ -43,6 +44,7 @@
   <h2 id="heading">早到<br>二十七分钟<span>。</span></h2>
   <h3>奶家恋爱物语　/　互动视觉小说</h3>
   <p>南汐站，17:42。西亭的电话拨出去，东亭在 17:15 响起。你有二十七分钟，可以对过去的人说一句话。</p>
+  <div class="schedule" aria-label="两座电话亭的时间"><time>17:42</time><i aria-hidden="true"></i><time>17:15</time></div>
   <blockquote>「请勿向过去的旅客推销商品。」<small>南汐站 · 停运通知</small></blockquote>
   <div class="links"><a href="https://owan-lin.github.io/naijia-love-story/" target="_blank" rel="noopener">进入故事 ↗</a><a href="https://owan-lin.github.io/naijia-love-story/boards.html" target="_blank" rel="noopener">看分镜 ↗</a></div>
 </template>
@@ -53,7 +55,7 @@
   <p>我试着想象，假如把这段路上的监控录像拼起来，能拼出怎样一个人。</p>
   <p>他在水里停了六秒。第七秒，他向右偏了一点。镜头很清楚，连衣角的方向都记下来了。</p>
   <p>可他是在等水面平静，好看看自己的倒影，还是忽然想起了一个忘记回的电话？</p>
-  <p>我把进度条拉回第七秒。<br>他又向右偏了一点。</p>
+  <p><span class="frame">00:07</span>我把进度条拉回第七秒。<br>他又向右偏了一点。</p>
 </template>
 <template id="lab">
   <h2 id="heading">UW<span>Master</span></h2>

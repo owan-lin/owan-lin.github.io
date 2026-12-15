@@ -13,7 +13,15 @@ const chapters=[
 ]
 
 const last=chapters.length-1
-let terrain
+const stops=chapters.map(({name},i)=>{
+  const stop=document.createElement('button')
+  stop.setAttribute('aria-label',name)
+  stop.title=name
+  stop.onclick=()=>seek(i)
+  $('#rail').append(stop)
+  return stop
+})
+let flight=null, terrain
 try{terrain=landscape(canvas)}catch(error){
   $('#announce').className='';$('#announce').textContent=error.message
   canvas.hidden=true;air.hidden=true
@@ -37,14 +45,17 @@ function render(){
   // The slot travels on the rail. A single coordinate drives the ray-cast
   // seam, water glint, hover hitbox and the origin of the reading panel.
   const x=1122+38*Math.sin(distance*2*Math.PI)
-  terrain(distance,time,x,hover)
-  art(ctx,distance,time,stride,typeOpacity)
+  // Long jumps travel farther with the camera, not faster with the feet.
+  const step=distance<1&&!flight?.skip ? distance*2 : flight?.skip ? distance-flight.skip*(distance-flight.from)/(goal-flight.from) : distance
+  terrain(distance,time,x,hover,step)
+  art(ctx,distance,time,stride,typeOpacity,step)
   world.style.setProperty('--seam',x/16.72+'%')
   const next=Math.round(distance)
   if(next!==active||!document.body.dataset.ready){
     active=next
     const ch=chapters[active]
     document.body.dataset.ready='true'
+    stops.forEach((stop,i)=>stop.setAttribute('aria-current',i===active?'step':'false'))
     document.title=ch.name+' · 林一 / Owan Lin'
     canvas.setAttribute('aria-label',document.title)
     $('#announce').textContent=ch.name
@@ -52,10 +63,11 @@ function render(){
     gate.classList.toggle('light',active===2||active===5)
     gate.style.setProperty('--light',accents[active])
     world.style.setProperty('--control',controls[active])
+    world.style.setProperty('--contrast',[1,3,4].includes(active)?'#000':'#fff')
     advance.textContent=active===last?'RETURN ↑':'SCROLL ↓'
     advance.setAttribute('aria-label',active===last?'回到起点':'向前走')
   }
-  gate.hidden=active===0||Math.abs(velocity)>.34
+  gate.hidden=distance<1||!!flight
 }
 function wake(){
   if(!request&&!document.hidden)request=requestAnimationFrame(tick)
@@ -69,31 +81,57 @@ function tick(now){
   typeOpacity=reduced.matches?(reading?0:1):Math.max(0,Math.min(1,typeOpacity+dt*(reading?-4:1.9)))
   hover+=(target-hover)*(1-Math.exp(-dt*13))
   if(reduced.matches){
-    distance=goal;velocity=stride=0;hover=target
+    flight=null;distance=goal;velocity=stride=0;hover=target
   }else{
-    // Four heel strikes per chapter. Limit long scrolls to 144 steps/min.
-    const error=goal-distance
-    const desired=Math.tanh(error*7.4)*.6
-    velocity+=(desired-velocity)*(1-Math.exp(-dt*12))
-    // Ease the stride through quick direction changes without snapping to idle.
-    const drive=Math.min(1,Math.hypot(velocity,.45*desired)*2.22)
-    stride+=(drive-stride)*(1-Math.exp(-dt*18))
-    distance=clamp(distance+velocity*dt)
-    if(Math.abs(error)<.00065&&Math.abs(velocity)<.006){distance=goal;velocity=stride=0}
+    if(flight?.intro){
+      // owan-lin.github.io @ 0aee0ae: continuous travel only up to Wasteland.
+      const error=goal-distance
+      const desired=Math.tanh(error*7.4)*.6
+      velocity+=(desired-velocity)*(1-Math.exp(-dt*12))
+      // Ease the stride through quick direction changes without snapping to idle.
+      const drive=Math.min(1,Math.hypot(velocity,.45*desired)*2.22)
+      stride+=(drive-stride)*(1-Math.exp(-dt*18))
+      distance=Math.min(1,clamp(distance+velocity*dt))
+      if(Math.abs(error)<.00065&&Math.abs(velocity)<.006){distance=goal;velocity=stride=0;flight=null}
+    }else if(flight){
+      // Short acceleration, constant walking cadence, then land exactly at the seam.
+      const {from,start,ms,initialStride}=flight
+      const u=Math.min(1,Math.max(0,(now-start)/ms)), r=.18
+      const x=Math.min(u,1-u)
+      const area=x<r?x*x/(2*r):x-r/2
+      const progress=area/(1-r)
+      distance=from+(goal-from)*(u<.5?progress:1-progress)
+      velocity=(goal-from)*1000/ms*Math.min(1,x/r)/(1-r)
+      stride=Math.max(initialStride*(1-Math.min(1,u/r)),Math.min(1,Math.abs(velocity)))
+      if(u===1){distance=goal;flight=null;velocity=stride=0}
+    }
     if(distance>0)time+=dt
     else time=0
   }
   render()
-  if(!reduced.matches&&(distance>0||goal!==distance||velocity||Math.abs(target-hover)>.001))wake()
+  if(!reduced.matches&&(distance>0||goal!==distance||velocity||flight||Math.abs(target-hover)>.001))wake()
 }
 function seek(n){
-  goal=clamp(n)
-  if(!request)previous=performance.now()
+  const dest=clamp(n)
+  if(flight&&goal===dest)return
+  goal=dest
+  const span=Math.abs(goal-distance), start=performance.now()
+  const skip=Math.sign(goal-distance)*Math.max(0,Math.floor(span)-1)
+  if(span&&distance<=1&&goal<=1)flight={intro:true}
+  else flight=span?{from:distance,skip,initialStride:stride,start,ms:Math.min(1480,1040*Math.sqrt(span))}:null
+  if(!span)velocity=stride=0
+  if(!request)previous=start
   wake()
 }
 function move(dir){
-  const next=dir>0?Math.floor(goal+.001)+1:Math.ceil(goal-.001)-1
-  seek(next)
+  if(flight?.intro||(!flight&&distance>0&&distance<1)){
+    seek(dir>0?1:0)
+    return
+  }
+  if(flight){
+    if((goal-distance)*dir>0)return
+    seek(dir>0?Math.ceil(distance):Math.floor(distance))
+  }else seek(goal+dir)
 }
 function seattle(){
   const el=$('#clock')
@@ -123,7 +161,7 @@ function animatePanel(reverse){
   return inside.animate({clipPath},{duration:reduced.matches?0:reverse?580:810,easing:curve,fill:'both'})
 }
 function openPage(push=true){
-  if(active===0||inside.open||closing)return
+  if(distance<1||flight||inside.open||closing)return
   if(push){
     history.pushState({chapter:active},'','#'+chapters[active].key)
     owned=true
@@ -165,7 +203,7 @@ async function route(){
   const id=chapterOf()
   if(id<=0){await hide();return}
   if(inside.open)await hide()
-  distance=goal=id;velocity=stride=0;render()
+  flight=null;distance=goal=id;velocity=stride=0;render()
   owned=!!history.state?.chapter
   openPage(false)
 }
@@ -175,7 +213,7 @@ gate.onpointermove=e=>{
 }
 gate.onpointerleave=()=>pointing=false
 gate.onclick=()=>openPage()
-advance.onclick=()=>active===last?seek(0):move(1)
+advance.onclick=()=>{if(!flight)active===last?seek(0):move(1)}
 $('#back').onclick=$('#artwork').onclick=()=>closePage()
 $('#next').onclick=()=>closePage(active===last?null:active+1)
 inside.oncancel=e=>{e.preventDefault();closePage()}
@@ -184,7 +222,8 @@ addEventListener('resize',size)
 addEventListener('keydown',e=>{
   if(inside.open||e.ctrlKey||e.metaKey||e.altKey)return
   if((e.key==='Enter'||e.key===' ')&&e.target instanceof HTMLButtonElement)return
-  if(e.key==='Enter')active?openPage():move(1)
+  if(e.repeat&&['ArrowRight','ArrowDown','ArrowLeft','ArrowUp','PageDown','PageUp','Enter',' '].includes(e.key)){e.preventDefault();return}
+  if(e.key==='Enter')distance>=1?openPage():move(1)
   else if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key))move(1)
   else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key))move(-1)
   else if(e.key==='Home')seek(0)
@@ -192,14 +231,35 @@ addEventListener('keydown',e=>{
   else return
   e.preventDefault()
 })
+// A wheel burst owns one destination. Discard momentum even after landing.
+let wheelAt=-Infinity,wheelDir=0,total=0,consumed=false
 world.addEventListener('wheel',e=>{
-  if(e.ctrlKey||inside.open||!e.deltaY)return
+  if(e.ctrlKey||inside.open||!e.deltaY||Math.abs(e.deltaX)>Math.abs(e.deltaY))return
   e.preventDefault()
-  const delta=e.deltaY*(e.deltaMode===1?22:e.deltaMode===2?580:1)
-  if(reduced.matches){move(Math.sign(delta));return}
-  const base=(goal-distance)*delta<0?distance:goal
-  seek(base+delta/600)
+  const now=performance.now(),dir=Math.sign(e.deltaY)
+  if(now-wheelAt>180||dir!==wheelDir){total=0;consumed=false}
+  wheelDir=dir;wheelAt=now
+  if(consumed)return
+  if(!reduced.matches&&distance<=1&&goal<=1&&(distance<1||dir<0||flight?.intro)){
+    const delta=e.deltaY*(e.deltaMode===1?22:e.deltaMode===2?580:1)
+    const base=(goal-distance)*delta<0?distance:goal
+    const pixels=base*600+delta
+    const dest=pixels>=600-1e-8?1:pixels<=1e-8?0:pixels/600
+    consumed=dest===0||dest===1
+    seek(dest)
+    return
+  }
+  total+=Math.abs(e.deltaY)*(e.deltaMode===1?24:e.deltaMode===2?innerHeight:1)
+  if(total>=22){consumed=true;move(dir)}
 },{passive:false})
+let touch
+world.addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null},{passive:true})
+world.addEventListener('touchend',e=>{
+  if(!touch)return
+  const end=e.changedTouches[0],dy=touch.clientY-end.clientY
+  if(Math.abs(dy)>42&&Math.abs(dy)>Math.abs(touch.clientX-end.clientX))move(Math.sign(dy))
+  touch=null
+})
 document.addEventListener('visibilitychange',()=>{previous=performance.now();wake()})
 reduced.addEventListener('change',wake)
 canvas.addEventListener('webglcontextrestored',()=>{terrain=landscape(canvas);size();wake()})
