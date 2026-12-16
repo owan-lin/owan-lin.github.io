@@ -266,7 +266,8 @@ function landscape(canvas){
  
  uniform sampler2D field;
  uniform sampler2D reflection;
- uniform float carriage,bodyY,opening,curtain;
+ uniform float carriage,bodyY,opening,curtain,poolAge;
+ uniform vec4 flow;
  uniform float travel;
  uniform bool solid;
  in vec3 worldPos;
@@ -571,10 +572,13 @@ function landscape(canvas){
    // adjacent material gets only reflected light, with no second outline.
    if(opening>0.){
      float heat=opening*(1.+.38*hover);
-     float flux=.9+.1*sin(clock*2.35+worldPos.z*.53-worldPos.x*.31);
+     // Pulses move along both lips toward their common low corner.
+     float run=max(0.,worldPos.z-7.552)+max(0.,worldPos.x-16.);
+     float surge=pow(.5+.5*cos(clock*3.5+run*1.24),7.);
+     float flux=.86+.21*surge;
      vec3 tint=mix(lamp,vec3(.28,.63,.025),life);
      if(endFace){
-       vec3 core=mix(tint,white,.22+.22*flux+.25*hover);
+       vec3 core=mix(tint,white,.38+.25*surge+.25*hover);
        b=mix(vec3(.12),mix(tint,core,smoothstep(.15,1.55,endRim))*flux,lit);
      }else{
        float falloff=.32*exp(-edgeY*.21)+.11*exp(-edgeY*.044);
@@ -584,6 +588,110 @@ function landscape(canvas){
    }
    return mix(skyColor,b,contrast);
 
+ }
+ // Project the joint depth onto the same plane as the traveler's footfalls.
+ float landingY(){return 744.+1110.*(cut-480.)/10240.;}
+ float driftAt(float t,float phase){
+   return t*(3.1*sin(phase*1.74+2.4*t)+2.1*sin(phase*2.8-3.1*t));
+ }
+ float arrival(float t){
+   vec3 w=clamp(3.*t-vec3(0.,1.,2.),0.,1.);
+   return flow.w+dot(w,flow.zyx-flow.wzy);
+ }
+ vec3 radiance(vec3 c,float energy,float core){
+   vec3 tint=mix(lamp,vec3(.29,.64,.055),life);
+   // Pigment on the bright chapters, transmitted light on the dark ones.
+   float pale=life+.78*fire+.36*waste;
+   float amplitude=energy*lit*(1.+.32*hover);
+   c=mix(c,tint,(1.-exp(-1.52*amplitude))*pale);
+   c+=tint*amplitude*(1.-pale);
+   vec3 hot=mix(tint,vec3(1.,.98,.93),.76);
+   return mix(c,hot,sat(core*lit*(1.-.72*life))*.93);
+ }
+ vec3 cascade(vec3 c,vec2 p){
+   float start=718.+beamLift-.472*(cut-480.);
+   float drop=landingY()-start;
+   float x=p.x-cut,h=(p.y-start)/drop;
+   if(h<-.075 || h>1.01 || x< -110. || x>185.)return c;
+   // Constant acceleration with a little downward speed at the lip.
+   float t=(sqrt(.09+3.64*max(h,0.))-.3)/1.63132;
+   float tail=arrival(t)*smoothstep(0.,.46,opening);
+   float pulse=.84+.16*sin((clock-.54*t)*3.5);
+   float flare=opening*exp(-length(vec2(x,(p.y-start)*1.32))*.125);
+   float light=.54*flare,hot=.65*flare;
+   if(h>0. && tail>.0001){
+     // Retard the motion of each fold with height. Keep its root locked
+     // to the modeled edge while letting the free end fan out slightly.
+     float phase=clock-.54*t;
+     float s=x-driftAt(t,phase);
+     float bend=t*(3.7*sin(5.1*t+1.12*phase)+1.25*sin(11.*t+3.3*phase));
+     float v=s/(1.+.45*t)+bend;
+     float mist=exp(-abs(s-5.)/(13.+11.*t));
+     float mantle=exp(-abs(v-3.)/(v>3.?18.:6.));
+     float folds=N(vec2(v*.14+2.5,phase*2.3));
+     float sheen=N(vec2(v*.51+folds*.65,phase*3.1));
+     float silks=pow(sat(.48*folds+.65*sheen),5.);
+     float spine=abs(s-2.*t*sin(phase*4.3+t*3.));
+     float jet=exp(-spine/(1.18+.64*t));
+     float veil=mantle*(.085+.23*folds+.85*silks)+.115*mist;
+     // Flow down from the horizontal return as finer, shorter threads.
+     float apron=smoothstep(0.,16.,s)*exp(-abs(s)*.022);
+     float streak=N(vec2(v*.36+6.,phase*1.55));
+     float strand=pow(streak,5.)*smoothstep(.0,.48,1.-t+.24*folds);
+     float crest=exp(-h*17.)*apron*(.23+.46*streak);
+     // Fine highlights accelerate with the same fall time as the folds.
+     // Their sparseness leaves the soffit grid legible through the light.
+     float flashes=pow(N(vec2(v*.57,phase*19.)),8.);
+     float beads=flashes*(1.25*mantle+apron)*smoothstep(.02,.24,t);
+     float fade=tail*pulse*(1.-smoothstep(.985,1.01,h));
+     light+=fade*(.66*jet+veil+apron*strand+crest+beads);
+     hot+=fade*(.65*jet+.68*silks*mantle+.44*apron*strand+1.04*beads);
+   }
+   return radiance(c,light,hot);
+ }
+ vec3 poolLight(vec3 c,vec2 p,float jitter,float wave,float q,float swell,float exposed){
+   float dy=p.y-landingY();
+   if(abs(p.x-cut)>216. || dy< -30. || flow.x<.0001)return c;
+   float dx=p.x-cut-driftAt(1.,clock-.54);
+   float fade=smoothstep(-29.,-11.,dy)*(1.-smoothstep(145.,210.,abs(dx)));
+   float z=max(0.,dy);
+   float k=smoothstep(0.,125.,z);
+   float grain=(wave+q-1.);
+   float across=dx+jitter*(.18+.64*k)+grain*(2.+19.*k);
+   // Flatten intersecting circular wave fronts into the low camera angle.
+   float radius=length(vec2(dx,7.8*dy));
+   float r=length(vec2(p.x-cut-driftAt(1.,clock-.54-radius/96.),7.8*dy))+grain*3.+swell*.51;
+   float age=fract((r-96.*poolAge)/79.);
+   float ring=stroke(min(age,1.-age),.062);
+   float echo=stroke(age-.125,.037)*.43;
+   float front=1.-smoothstep(4.,23.,r-poolAge*96.);
+   float arcs=(ring+echo)*exp(-r*.011)*smoothstep(4.,21.,r)*(.25+.94*wave)*front;
+   float splash=exp(-abs(dx)*.045-abs(dy)*.32);
+   float fog=exp(-abs(dx)*.024-abs(dy)*.099);
+   float flicker=.79+.21*sin(3.5*(clock-.54));
+   float glints=smoothstep(.38,.94,wave*.62+q*.38+.16*swell);
+   float trail=smoothstep(-2.,4.,dy)*exp(-abs(across)/(3.4+12.*k))*(1.-.52*k);
+   float wet=1.-.66*exposed;
+   float intensity=(1.05*splash+.26*fog)*flicker+arcs*.79+wet*trail*(.36+glints);
+   float glimmer=.95*splash+.67*arcs+trail*glints*.85*wet;
+   // Small droplets leave the pool in shallow parabolic arcs. The local
+   // envelope keeps this loop confined to the few pixels around impact.
+   if(abs(dx)<56. && abs(dy+8.)<20.){
+     float spray=0.;
+     for(int j=0;j<14;j++){
+       float seed=float(j);
+       vec2 noise=vec2(N(vec2(7.,seed)),N(vec2(35.,seed)));
+       float u=fract(clock*(1.33+noise.y)+seed*.618);
+       float speed=(mod(seed,2.)*2.-1.)*(11.+noise.x*35.);
+       vec2 arc=vec2(speed*u,-u*(1.-u)*(21.+noise.y*63.));
+       vec2 delta=(vec2(dx,dy)-arc)*vec2(1.,.78);
+       spray+=stroke(length(delta),.77+.83*noise.x)*sin(3.14159*u);
+     }
+     intensity+=.67*spray;
+     glimmer+=.77*spray;
+   }
+   float power=flow.x*fade;
+   return radiance(c,intensity*power,glimmer*power);
  }
  vec3 water(vec2 p){
    float d=p.y-746., h=max(1.,d);
@@ -667,8 +775,7 @@ function landscape(canvas){
    pop=mix(pop,image,scale*.19);
    vec3 c=sea*waste+pop*fire+flood*red+digit*night+spring*life;
 
-   float caustic=abs(p.x-cut+jitter*.63);
-   c+=lamp*opening*(1.-life)*(.19+.35*q)*exp(-caustic/(3.+scale*9.))*(1.-.68*exposed);
+   c=poolLight(c,p,jitter,wave,q,swell,exposed);
    c+=rings*(.36-.29*life-.22*waste);
    return mix(line,c,lit);
  }
@@ -678,18 +785,8 @@ function landscape(canvas){
    vec3 c;
    if(p.y<746.){
      c=solid?beam(p-vec2(0.,beamLift),sky(p)):sky(p);
-     // Diffuse rays spilling down from the elbow. The reflected pass
-     // below samples these through the moving water surface.
-     float elbow=718.+beamLift-.472*(cut-480.);
-     if(opening>0. && p.y>elbow && abs(p.x-cut)<94.){
-       float down=sat((p.y-elbow)/(746.-elbow));
-       float drift=sin(clock*1.4-5.*down)*down*1.7;
-       float ray=abs(p.x-cut+drift);
-       float spray=.62+.38*N(vec2((p.x-cut)*.42,down*3.-clock*.8));
-       float spill=exp(-ray/(1.3+down*3.))*.42+exp(-ray/(6.+down*11.))*.19;
-       c+=lamp*lit*(1.-life)*opening*(1.+hover*.65)*smoothstep(0.,.05,down)*spray*spill;
-     }
    }else c=water(p);
+   if(opening>.0001 && lit>.001)c=cascade(c,p);
    if(curtain>0.){
      float radius=abs(p.x-cut);
      float beam=exp(-radius*.57)+.35*exp(-radius*.086)+.11*exp(-radius*.021);
@@ -747,7 +844,7 @@ function landscape(canvas){
  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE)
  gl.uniform1i(loc('reflection'),1)
  let rw=0,rh=0
- const view=loc('view'),lift=loc('beamLift'),forward=loc('travel'),curtain=loc('curtain')
+ const view=loc('view'),lift=loc('beamLift'),forward=loc('travel'),curtain=loc('curtain'),flow=loc('flow'),age=loc('poolAge')
  return (d,t,x,h,steps=d,beamOffset=0,pose=beamPose(1,false),left=0,top=0,width=1672,height=941)=>{
    gl.viewport(0,0,canvas.width,canvas.height)
    gl.uniform1f(lift,beamOffset)
@@ -756,6 +853,8 @@ function landscape(canvas){
    gl.uniform1f(rail,cameraTrack(d)+(pose.follow||0))
    gl.uniform1f(opening,pose.light)
    gl.uniform1f(curtain,pose.curtain||0)
+   gl.uniform4fv(flow,pose.flow||[pose.light,pose.light,pose.light,pose.light])
+   gl.uniform1f(age,pose.poolAge??3)
    gl.uniform4f(view,left,top,width,height)
    gl.uniform2f(res,canvas.width,canvas.height)
    const ends=projectedJoint(pose)
@@ -1879,6 +1978,25 @@ const stops=chapters.map(({name},i)=>{
 })
 let flight=null, terrain
 let separation=1,railLag=0
+// Follow the opening over the last 540 ms. A packet of light near the
+// water was emitted earlier than the one just leaving the concrete.
+const emissions=[]
+let impactAt=-3
+function fallingLight(energy){
+  if(reduced.matches)emissions.length=0
+  if(emissions.length && emissions.at(-1)[0]===time)emissions.pop()
+  emissions.push([time,energy])
+  while(emissions.length>1 && emissions[1][0]<time-.54)emissions.shift()
+  let i=0
+  const delayed=delay=>{
+    const stamp=time-delay
+    while(i+1<emissions.length && emissions[i+1][0]<=stamp)i++
+    const [t,v]=emissions[i],next=emissions[i+1]
+    if(!next||stamp<=t)return v
+    return v+(next[1]-v)*(stamp-t)/(next[0]-t)
+  }
+  return [delayed(.54),delayed(.36),delayed(.18),energy]
+}
 try{terrain=landscape(canvas)}catch(error){
   $('#announce').className='';$('#announce').textContent=error.message
   canvas.hidden=true;air.hidden=true
@@ -1960,6 +2078,9 @@ function render(){
   const lift=reduced.matches ? 0 : Math.sin(idleTime*2*Math.PI/7)
   const pose=beamPose(separation,!!flight)
   pose.follow=jointFollow()
+  pose.flow=fallingLight(pose.light)
+  if(pose.flow[0]<.012)impactAt=time
+  pose.poolAge=reduced.matches?3:time-impactAt
   const view=inside.open?readingView(pose):[0,0,1672,941]
   terrain(distance,time,seamX,hover,step,lift,pose,...view)
   const sx=air.width/view[2],sy=air.height/view[3]
@@ -2139,7 +2260,7 @@ async function route(){
   if(id<=0){await hide();return}
   if(inside.open)await hide()
   if(ticket!==navigation)return
-  flight=null;distance=goal=id;velocity=stride=railLag=0;separation=1;render()
+  flight=null;distance=goal=id;velocity=stride=railLag=0;separation=1;emissions.length=0;render()
   owned=!!history.state?.chapter
   openPage(false)
 }
